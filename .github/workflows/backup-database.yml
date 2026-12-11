@@ -56,7 +56,9 @@ jobs:
             -x "storage.buckets_vectors" -x "storage.vector_indexes"
 
           # Controllo minimo: dentro ci devono essere i profili
-          grep -q "COPY public.profili" "$NOME/data.sql" || { echo "::error::Nel backup mancano i dati dei profili"; exit 1; }
+          # (i nomi possono essere scritti con o senza virgolette: COPY "public"."profili")
+          grep -Eq 'COPY "?public"?\."?profili"?' "$NOME/data.sql" || { echo "::error::Nel backup mancano i dati dei profili"; exit 1; }
+          echo "Dimensioni dei file:" && ls -lh "$NOME"
 
           tar -czf "$NOME.tar.gz" "$NOME"
           printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
