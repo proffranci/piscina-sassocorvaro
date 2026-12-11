@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { creaClientServer } from "@/lib/supabase/server";
+import { VERSIONE_PRIVACY } from "@/lib/privacy";
 
 export type Ruolo = "utente" | "staff" | "admin";
 
@@ -20,7 +21,18 @@ export type Profilo = {
   deve_cambiare_password: boolean;
   codice_ingresso: string; // il contenuto del QR personale
   tessera_rfid: string | null; // tessera o braccialetto collegato
+  privacy_versione: string | null; // versione di informativa e condizioni accettata
+  privacy_accettata_il: string | null;
+  marketing: boolean;
+  riservatezza_il: string | null; // staff: impegno di riservatezza
 };
+
+// Ha accettato i documenti in vigore? (lo staff anche la riservatezza)
+export function privacyInRegola(profilo: Profilo) {
+  if (profilo.privacy_versione !== VERSIONE_PRIVACY) return false;
+  if ((profilo.ruolo === "staff" || profilo.ruolo === "admin") && !profilo.riservatezza_il) return false;
+  return true;
+}
 
 // Chi e l'utente loggato? Restituisce null se nessuno e entrato.
 // cache(): nella stessa pagina il layout e la pagina chiedono la sessione
@@ -50,6 +62,8 @@ export async function richiediStaff() {
   if (!sessione) redirect("/login");
   if (sessione.profilo?.deve_cambiare_password) redirect("/cambia-password");
   if (!sessione.profilo || !isStaff(sessione.profilo)) redirect("/area");
+  // Senza informativa letta e riservatezza accettata non si entra
+  if (!privacyInRegola(sessione.profilo)) redirect("/privacy/accetta");
   return { ...sessione, profilo: sessione.profilo };
 }
 
@@ -58,5 +72,6 @@ export async function richiediUtente() {
   if (!sessione || !sessione.profilo) redirect("/login");
   // Password temporanea data dalla reception: prima di tutto va cambiata
   if (sessione.profilo.deve_cambiare_password) redirect("/cambia-password");
+  if (!privacyInRegola(sessione.profilo)) redirect("/privacy/accetta");
   return { ...sessione, profilo: sessione.profilo };
 }

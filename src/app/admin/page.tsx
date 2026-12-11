@@ -54,6 +54,7 @@ const ICONE: Record<string, string> = {
   cambio_giorno: "🔄",
   preferenza: "👤",
   ingresso: "🚪",
+  privacy: "🔒",
   eliminazione: "🗑️",
 };
 

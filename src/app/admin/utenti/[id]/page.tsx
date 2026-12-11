@@ -359,6 +359,19 @@ export default async function SchedaUtente({
               </form>
             </Card>
 
+            <Card>
+              <h2 className="mb-1 font-semibold">Privacy</h2>
+              <p className="mb-3 text-sm text-slate-600">
+                {u.privacy_accettata_il
+                  ? `Informativa e condizioni accettate il ${formattaData(u.privacy_accettata_il)} (versione ${u.privacy_versione}).`
+                  : "Non ha ancora accettato: lo farà al primo accesso."}{" "}
+                Promozioni: {u.marketing ? "sì" : "no"}.
+              </p>
+              <a href={`/admin/utenti/${u.id}/dati`} className={`${bottoneSecondario} w-full`}>
+                📥 Scarica i suoi dati (richiesta di accesso)
+              </a>
+            </Card>
+
             <Card className="border-red-200">
               <h2 className="mb-1 font-semibold text-red-800">Elimina account</h2>
               <p className="mb-3 text-sm text-slate-600">
