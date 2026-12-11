@@ -11,6 +11,7 @@ const VOCI: Voce[] = [
   { href: "/admin/avvisi", testo: "Avvisi", icona: "campana" },
   // Sul telefono gli orari si aprono dalla pagina Lezioni
   { href: "/admin/pagamenti", testo: "Pagamenti", icona: "euro", soloComputer: true },
+  { href: "/admin/privacy", testo: "Privacy", icona: "utente", soloComputer: true },
   { href: "/admin/corsi", testo: "Corsi e orari", icona: "calendario", soloComputer: true },
 ];
 

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { richiediUtente } from "@/lib/sessione";
 import { testo } from "@/lib/formato";
 import { messaggioDb } from "@/lib/errori";
+import { VERSIONE_PRIVACY } from "@/lib/privacy";
 
 function esito(tipo: "ok" | "errore", messaggio: string, pagina = "/area"): never {
   redirect(`${pagina}?${tipo}=${encodeURIComponent(messaggio)}`);
@@ -108,4 +109,27 @@ export async function rigeneraMioQr() {
   const { error } = await supabase.rpc("rigenera_codice_ingresso", { p_utente: null });
   if (error) esito("errore", messaggioDb(error, "Operazione non riuscita."), "/area/tessera");
   esito("ok", "Nuovo QR pronto: usa questo da ora in poi.", "/area/tessera");
+}
+
+// ---------- Privacy ----------
+// Dare o togliere il consenso alle comunicazioni promozionali
+export async function cambiaMarketing(formData: FormData) {
+  const { supabase } = await richiediUtente();
+  const { error } = await supabase.rpc("cambia_marketing", {
+    p_valore: formData.get("marketing") === "si",
+    p_versione: VERSIONE_PRIVACY,
+  });
+  if (error) esito("errore", messaggioDb(error, "Non riuscito, riprova."), "/area/profilo");
+  esito("ok", "Preferenza salvata.", "/area/profilo");
+}
+
+// Richiesta di cancellazione, rettifica, ecc.: la gestisce l'admin entro 30 giorni
+export async function richiestaPrivacy(formData: FormData) {
+  const { supabase } = await richiediUtente();
+  const { error } = await supabase.rpc("richiedi_privacy", {
+    p_tipo: String(formData.get("tipo") ?? ""),
+    p_testo: String(formData.get("testo") ?? "").slice(0, 1000),
+  });
+  if (error) esito("errore", messaggioDb(error, "Richiesta non inviata, riprova."), "/area/profilo");
+  esito("ok", "Richiesta inviata: ti risponderemo entro 30 giorni.", "/area/profilo");
 }

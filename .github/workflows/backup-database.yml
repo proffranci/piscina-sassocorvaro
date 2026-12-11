@@ -1,0 +1,123 @@
+# Backup notturno del database Supabase (il piano gratuito non ne fa).
+# Il file è CIFRATO (AES-256) con la passphrase BACKUP_PASSPHRASE:
+# senza quella non si legge nulla, nemmeno scaricandolo da GitHub.
+# Istruzioni complete (segreti, ripristino, copia sul VPS): docs/BACKUP.md
+name: Backup database
+
+on:
+  schedule:
+    - cron: "17 2 * * *" # ogni notte alle 2:17 UTC (3:17 in Italia d'inverno)
+  workflow_dispatch:
+    inputs:
+      prova_ripristino:
+        description: "Dopo il backup, prova a ripristinarlo in un database di prova"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup-database
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      VPS_HOST: ${{ secrets.BACKUP_VPS_HOST }}
+    outputs:
+      file: ${{ steps.copia.outputs.file }}
+    steps:
+      - name: Controlla i segreti
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::error::Mancano i segreti SUPABASE_DB_URL o BACKUP_PASSPHRASE (vedi docs/BACKUP.md)"
+            exit 1
+          fi
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Copia del database (ruoli, struttura, dati) e cifratura
+        id: copia
+        run: |
+          set -euo pipefail
+          umask 077
+          NOME="piscina-backup-$(date -u +%Y-%m-%d_%H%M)"
+          mkdir "$NOME"
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f "$NOME/roles.sql" --role-only
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f "$NOME/schema.sql"
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f "$NOME/data.sql" --use-copy --data-only \
+            -x "storage.buckets_vectors" -x "storage.vector_indexes"
+
+          # Controllo minimo: dentro ci devono essere i profili
+          grep -q "COPY public.profili" "$NOME/data.sql" || { echo "::error::Nel backup mancano i dati dei profili"; exit 1; }
+
+          tar -czf "$NOME.tar.gz" "$NOME"
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+            --symmetric --cipher-algo AES256 -o "$NOME.tar.gz.gpg" "$NOME.tar.gz"
+          rm -rf "$NOME" "$NOME.tar.gz"
+          ls -lh "$NOME.tar.gz.gpg"
+          echo "file=$NOME.tar.gz.gpg" >> "$GITHUB_OUTPUT"
+
+      - name: Salva su GitHub (30 giorni)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.copia.outputs.file }}
+          path: ${{ steps.copia.outputs.file }}
+          retention-days: 30
+          if-no-files-found: error
+
+      # Facoltativo: seconda copia sul VPS, tenuta 60 giorni
+      - name: Copia anche sul VPS
+        if: ${{ env.VPS_HOST != '' }}
+        env:
+          VPS_USER: ${{ secrets.BACKUP_VPS_USER }}
+          VPS_KEY: ${{ secrets.BACKUP_VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.BACKUP_VPS_KNOWN_HOSTS }}
+          FILE: ${{ steps.copia.outputs.file }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_KEY" > ~/.ssh/backup_key && chmod 600 ~/.ssh/backup_key
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          SSH="ssh -i $HOME/.ssh/backup_key -o StrictHostKeyChecking=yes"
+          $SSH "$VPS_USER@$VPS_HOST" 'mkdir -p ~/backup/piscina && chmod 700 ~/backup ~/backup/piscina'
+          scp -i ~/.ssh/backup_key -o StrictHostKeyChecking=yes "$FILE" "$VPS_USER@$VPS_HOST:backup/piscina/"
+          $SSH "$VPS_USER@$VPS_HOST" 'find ~/backup/piscina -name "*.gpg" -mtime +60 -delete; ls -1 ~/backup/piscina | tail -3'
+
+  # Solo quando lo chiedi a mano: decifra il backup e lo carica in un
+  # Supabase locale usa-e-getta. Se arriva in fondo, il backup è buono.
+  prova-ripristino:
+    needs: backup
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.prova_ripristino }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      FILE: ${{ needs.backup.outputs.file }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.backup.outputs.file }}
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Decifra e ripristina in un database di prova
+        run: |
+          set -euo pipefail
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 -d "$FILE" | tar -xz
+          DIR="${FILE%.tar.gz.gpg}"
+          supabase init --force >/dev/null
+          supabase db start
+          DB="postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+          psql "$DB" --single-transaction -v ON_ERROR_STOP=1 \
+            -f "$DIR/roles.sql" -f "$DIR/schema.sql" \
+            -c "SET session_replication_role = replica" -f "$DIR/data.sql"
+          echo "Profili ripristinati: $(psql "$DB" -tAc 'select count(*) from public.profili')"
+          echo "Lezioni ripristinate: $(psql "$DB" -tAc 'select count(*) from public.lezioni')"

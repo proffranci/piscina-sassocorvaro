@@ -1,6 +1,7 @@
 import { accedi } from "./actions";
 import { Avviso, Logo, bottone, campo, etichetta, parametro, type SearchParams } from "@/components/ui";
 import { BottoneInvio } from "@/components/BottoneInvio";
+import { LinkLegali } from "@/components/DocumentoLegale";
 
 const MESSAGGI: Record<string, string> = {
   credenziali: "Nome utente o password non corretti.",
@@ -52,6 +53,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
             </div>
             <BottoneInvio className={`${bottone} w-full`}>Entra</BottoneInvio>
           </form>
+          <LinkLegali className="mt-8" />
         </div>
       </section>
     </main>

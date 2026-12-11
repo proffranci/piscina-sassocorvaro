@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { AttivaNotifiche } from "@/components/AttivaNotifiche";
+import { LinkLegali } from "@/components/DocumentoLegale";
 import { BottoneInvio } from "@/components/BottoneInvio";
 import { Avviso, Badge, Card, bottone, bottoneSecondario, campo, etichetta, parametro, type SearchParams } from "@/components/ui";
-import { aggiornaPreferenze, richiediCambio } from "../actions";
+import { aggiornaPreferenze, cambiaMarketing, richiediCambio, richiestaPrivacy } from "../actions";
 import { richiediUtente } from "@/lib/sessione";
 import { data as formattaData, euro, nomeGiorno, ora } from "@/lib/formato";
 import { SELECT_PAGAMENTO, numeroRicevuta, type Pagamento } from "@/lib/pagamenti";
@@ -240,9 +241,55 @@ export default async function ProfiloPage({ searchParams }: { searchParams: Sear
         </Card>
       )}
 
+      {/* ---------- Privacy e dati ---------- */}
+      <Card className="mb-8" >
+        <h2 id="privacy" className="mb-1 scroll-mt-24 font-semibold">Privacy e dati</h2>
+        <p className="mb-4 text-sm text-slate-600">
+          {profilo.privacy_accettata_il
+            ? `Hai accettato informativa e condizioni il ${formattaData(profilo.privacy_accettata_il)}.`
+            : "Informativa e condizioni d'uso."}{" "}
+          <Link href="/privacy" className="text-vasca underline">Informativa</Link> ·{" "}
+          <Link href="/condizioni" className="text-vasca underline">Condizioni</Link>
+        </p>
+
+        <div className="space-y-4">
+          <form action={cambiaMarketing} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-schiuma p-3 text-sm">
+            <input type="hidden" name="marketing" value={profilo.marketing ? "no" : "si"} />
+            <span>
+              Novità e promozioni: <strong>{profilo.marketing ? "sì, le ricevo" : "no"}</strong>
+            </span>
+            <BottoneInvio className={bottoneSecondario}>{profilo.marketing ? "Non le voglio più" : "Voglio riceverle"}</BottoneInvio>
+          </form>
+
+          <a href="/area/profilo/miei-dati" className={`${bottoneSecondario} w-full`} download>
+            📥 Scarica una copia dei miei dati
+          </a>
+
+          <details className="rounded-xl border border-slate-200 p-3">
+            <summary className="cursor-pointer text-sm font-medium">Chiedi di cancellare o correggere i tuoi dati</summary>
+            <form action={richiestaPrivacy} className="mt-3 space-y-3">
+              <select name="tipo" defaultValue="cancellazione" className={campo} aria-label="Tipo di richiesta">
+                <option value="cancellazione">Cancellare il mio account e i miei dati</option>
+                <option value="rettifica">Correggere dei dati sbagliati</option>
+                <option value="limitazione">Limitare l&apos;uso dei miei dati</option>
+                <option value="opposizione">Oppormi a un trattamento</option>
+                <option value="altro">Altro</option>
+              </select>
+              <textarea name="testo" rows={3} maxLength={1000} placeholder="Scrivi i dettagli (facoltativo)" className={campo} />
+              <p className="text-xs text-slate-500">
+                La piscina ti risponde entro 30 giorni. Le ricevute dei pagamenti vanno conservate per legge 10 anni anche dopo la
+                cancellazione.
+              </p>
+              <BottoneInvio className={`${bottoneSecondario} w-full`}>Invia la richiesta</BottoneInvio>
+            </form>
+          </details>
+        </div>
+      </Card>
+
       <form action="/esci" method="post" className="mt-8">
         <BottoneInvio className={`${bottoneSecondario} w-full`}>Esci dall&apos;account</BottoneInvio>
       </form>
+      <LinkLegali className="mt-6" />
     </>
   );
 }

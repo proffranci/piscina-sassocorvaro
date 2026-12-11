@@ -52,3 +52,36 @@ body {
     margin: 15mm;
   }
 }
+
+/* Testi legali: titoli e liste leggibili */
+.testo-legale h2 {
+  margin-top: 1.75rem;
+  margin-bottom: 0.5rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #0b2e45;
+}
+.testo-legale p {
+  margin-bottom: 0.75rem;
+}
+.testo-legale ul {
+  margin-bottom: 0.75rem;
+  list-style: disc;
+  padding-left: 1.25rem;
+}
+.testo-legale li {
+  margin-bottom: 0.3rem;
+}
+.testo-legale table {
+  margin-bottom: 1rem;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.testo-legale th,
+.testo-legale td {
+  border: 1px solid #e2e8f0;
+  padding: 0.4rem 0.5rem;
+  text-align: left;
+  vertical-align: top;
+}
